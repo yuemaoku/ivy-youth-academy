@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Grade System · 老师</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:#f0f4f1;color:#111;}
+.layout{display:flex;min-height:100vh;}
+.sidebar{width:200px;background:#1a4a35;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100;}
+.sb-logo{display:flex;align-items:center;gap:10px;padding:20px 16px 16px;}
+.sb-logo-icon{width:32px;height:32px;border-radius:8px;background:#2d7a57;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;}
+.sb-logo-text{font-size:13px;font-weight:600;color:#e8f3ee;line-height:1.3;}
+.sb-user{padding:10px 16px 14px;border-bottom:1px solid rgba(255,255,255,.1);font-size:11px;color:#9ac8b0;}
+.sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
+.sb-group{font-size:9px;color:rgba(255,255,255,.4);padding:12px 16px 4px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;}
+.sb-item{display:flex;align-items:center;gap:8px;padding:9px 16px;font-size:12px;color:rgba(255,255,255,.7);cursor:pointer;border-left:2px solid transparent;}
+.sb-item:hover{background:rgba(255,255,255,.07);color:#fff;}
+.sb-item.on{background:rgba(255,255,255,.12);color:#fff;border-left-color:#5dca8a;}
+.sb-course{padding:7px 16px 7px 28px;font-size:11px;color:rgba(255,255,255,.55);cursor:pointer;}
+.sb-course:hover{color:#fff;}
+.sb-course.on{color:#9ae8bb;font-weight:500;}
+.sb-bottom{padding:12px 16px;border-top:1px solid rgba(255,255,255,.1);}
+.sb-logout{font-size:12px;color:rgba(255,255,255,.5);cursor:pointer;}
+.sb-logout:hover{color:#fff;}
+.main{margin-left:200px;flex:1;display:flex;flex-direction:column;}
+.topbar{background:#fff;border-bottom:1px solid #e0ebe4;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+.page-title{font-size:16px;font-weight:600;color:#111;}
+.content{padding:20px 24px;flex:1;}
+.btn{font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer;border:1px solid #c8d8cc;background:#fff;color:#111;}
+.btn:hover{border-color:#1a4a35;color:#1a4a35;}
+.btn.p{background:#1a4a35;color:#fff;border-color:#1a4a35;}
+.btn.p:hover{background:#236045;}
+.btn.sm{padding:4px 10px;font-size:11px;}
+.btn.am{background:#fdf3dc;color:#92640a;border-color:#e6a817;}
+.btn.out{border-color:#1a4a35;color:#1a4a35;background:transparent;}
+.btn.red{color:#8c2020;border-color:#f09595;}
+.btns{display:flex;gap:6px;flex-wrap:wrap;}
+.card{background:#fff;border-radius:10px;border:1px solid #e0ebe4;overflow:hidden;margin-bottom:16px;}
+.card-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #f0f4f1;}
+.card-title{font-size:13px;font-weight:600;color:#111;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{padding:9px 12px;text-align:left;color:#666;font-weight:500;background:#f8faf9;border-bottom:1px solid #e8eee9;white-space:nowrap;}
+.tbl td{padding:9px 12px;border-bottom:1px solid #f0f4f1;vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:#fafcfb;}
+.tbl .am-row td{background:#fdf8ec;}
+.badge{font-size:10px;padding:2px 8px;border-radius:6px;font-weight:500;}
+.badge.g{background:#e8f3ee;color:#1a4a35;}
+.badge.gray{background:#f0f0f0;color:#666;}
+.badge.am{background:#fdf3dc;color:#92640a;}
+.badge.red{background:#fdeaea;color:#8c2020;}
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;}
+.overlay.show{display:flex;}
+.modal{background:#fff;border-radius:12px;width:440px;max-height:88vh;overflow-y:auto;padding:24px;}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:18px;color:#111;}
+.fg{margin-bottom:14px;}
+.fg label{display:block;font-size:11px;font-weight:500;color:#444;margin-bottom:4px;}
+.fg input,.fg select,.fg textarea{width:100%;padding:8px 11px;border:1px solid #d0d7d3;border-radius:7px;font-size:13px;color:#111;outline:none;font-family:inherit;}
+.fg input:focus,.fg select:focus{border-color:#1a4a35;}
+.fg .hint{font-size:10px;color:#999;margin-top:3px;}
+.modal-btns{display:flex;gap:10px;margin-top:18px;}
+.modal-btns .btn{flex:1;text-align:center;}
+.loading{text-align:center;padding:32px;color:#999;font-size:13px;}
+.empty{text-align:center;padding:40px;color:#aaa;font-size:13px;}
+.course-card{background:#fff;border-radius:10px;border:1px solid #e0ebe4;padding:16px 18px;margin-bottom:12px;}
+.course-card-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;}
+.course-name{font-size:14px;font-weight:600;color:#111;}
+.course-sub{font-size:11px;color:#888;margin-top:2px;}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;}
+.chip{font-size:10px;padding:2px 8px;border-radius:5px;background:#e8f3ee;color:#1a4a35;border:1px solid #c8e6d4;}
+.tabs{display:flex;border-bottom:1px solid #e0ebe4;margin-bottom:16px;background:#fff;border-radius:8px 8px 0 0;overflow:hidden;}
+.tab{padding:10px 16px;font-size:12px;color:#888;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;}
+.tab.on{color:#1a4a35;font-weight:600;border-bottom-color:#1a4a35;}
+.notice{background:#fdf3dc;border:1px solid #e6a817;border-radius:8px;padding:10px 14px;font-size:12px;color:#92640a;margin-bottom:14px;}
+.weight-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f4f1;font-size:12px;}
+.weight-row:last-child{border:none;}
+.wname{flex:1;font-weight:500;}
+.wtype{font-size:10px;color:#888;background:#f0f0f0;padding:1px 6px;border-radius:4px;}
+.wbar-bg{width:100px;height:5px;background:#e8eee9;border-radius:3px;}
+.wbar-f{height:5px;border-radius:3px;background:#2d7a57;}
+.wpct{width:40px;text-align:right;font-weight:500;color:#1a4a35;font-size:12px;}
+.date-nav{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.date-nav input[type=date]{padding:6px 10px;border:1px solid #d0d7d3;border-radius:7px;font-size:12px;outline:none;color:#111;}
+.date-nav input[type=date]:focus{border-color:#1a4a35;}
+.att-grid{display:grid;grid-template-columns:1fr repeat(3,60px);gap:0;}
+.att-hd{padding:8px 10px;font-size:11px;color:#666;font-weight:500;background:#f8faf9;border-bottom:1px solid #e8eee9;text-align:center;}
+.att-hd:first-child{text-align:left;}
+.att-cell{padding:7px 10px;border-bottom:1px solid #f0f4f1;display:flex;align-items:center;justify-content:center;}
+.att-cell:first-child{justify-content:flex-start;font-size:12px;}
+.att-btn{padding:3px 10px;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid #d0d7d3;background:#fff;transition:all .12s;}
+.att-btn.p{background:#e8f3ee;color:#1a4a35;border-color:#a8d4bb;}
+.att-btn.a{background:#fdeaea;color:#8c2020;border-color:#f09595;}
+.att-btn.l{background:#fdf3dc;color:#92640a;border-color:#e6a817;}
+.score-input{width:60px;padding:4px 6px;border:1px solid #d0d7d3;border-radius:5px;font-size:12px;text-align:center;outline:none;}
+.score-input:focus{border-color:#1a4a35;}
+.score-input.am{border-color:#e6a817;background:#fdf8ec;}
+.so{display:inline-block;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:500;}
+.so.high{background:#e8f3ee;color:#1a4a35;}
+.so.mid{background:#f0f0f0;color:#444;}
+.so.low{background:#fdeaea;color:#8c2020;}
+.so.warn{background:#fdeaea;color:#8c2020;}
+.adj-badge{font-size:10px;color:#92640a;margin-left:3px;}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.stat{background:#fff;border-radius:8px;padding:12px 14px;border:1px solid #e0ebe4;}
+.stat-label{font-size:10px;color:#888;margin-bottom:4px;}
+.stat-val{font-size:18px;font-weight:600;color:#111;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-icon">S</div>
+      <div class="sb-logo-text">School Grade System</div>
+    </div>
+    <div class="sb-user" id="sbUser">老师</div>
+    <div class="sb-nav">
+      <div class="sb-group">课程</div>
+      <div class="sb-item on" id="nav-courses" onclick="showMyCourses()">我的课程</div>
+      <div id="course-nav-list"></div>
+      <div class="sb-group">记录</div>
+      <div class="sb-item" onclick="showAdjLog()">调分日志</div>
+      <div class="sb-group">账号</div>
+      <div class="sb-item" onclick="showChangePwd()">修改密码</div>
+    </div>
+    <div class="sb-bottom">
+      <div class="sb-logout" onclick="logout()">退出登录</div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <div class="page-title" id="pageTitle">我的课程</div>
+      <div id="topbarAction"></div>
+    </div>
+    <div class="content" id="content"><div class="loading">加载中...</div></div>
+  </div>
+</div>
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+
+<script>
+const SURL='https://vrklvfehbbtxnlfjnlsl.supabase.co';
+const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZya2x2ZmVoYmJ0eG5sZmpubHNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2MjI0NDUsImV4cCI6MjA5MjE5ODQ0NX0.w9-y0n9iuGRtE5alnrwe9F0S0HpCNeY_Dj6rnO90_D8';
+const db=supabase.createClient(SURL,SKEY);
+let CU=null,myCourses=[],curCourse=null,curTab='summary',curDate=toDay();
+
+const saved=localStorage.getItem('sgs_user');
+if(!saved){window.location.href='login.html';}
+else{
+  CU=JSON.parse(saved);
+  if(CU.role!=='teacher'&&CU.role!=='admin'){window.location.href='login.html';}
+  document.getElementById('sbUser').textContent=CU.full_name+' · 老师';
+}
+function logout(){localStorage.removeItem('sgs_user');window.location.href='login.html';}
+function toDay(){return new Date().toISOString().split('T')[0];}
+function showModal(html){document.getElementById('modal').innerHTML=html;document.getElementById('overlay').classList.add('show');}
+function closeModal(){document.getElementById('overlay').classList.remove('show');}
+document.getElementById('overlay').addEventListener('click',e=>{if(e.target===document.getElementById('overlay'))closeModal();});
+function setTitle(t){document.getElementById('pageTitle').textContent=t;}
+function setAction(h){document.getElementById('topbarAction').innerHTML=h;}
+
+// ── 我的课程 ─────────────────────────────────────────────────────
+async function showMyCourses(){
+  curCourse=null;
+  document.querySelectorAll('.sb-item').forEach(el=>el.classList.remove('on'));
+  document.getElementById('nav-courses').classList.add('on');
+  setTitle('我的课程');
+  setAction('<button class="btn p" onclick="showAddCourse()">+ 新建课程</button>');
+  document.getElementById('content').innerHTML='<div class="loading">加载中...</div>';
+  const{data}=await db.from('courses').select('*,semesters(name,status)').eq('teacher_id',CU.id).order('created_at',{ascending:false});
+  myCourses=data||[];
+  await buildCourseNav();
+  if(!myCourses.length){
+    document.getElementById('content').innerHTML='<div class="empty">还没有课程，点击右上角"新建课程"开始</div>';
+    return;
+  }
+  let html='';
+  for(const c of myCourses){
+    const{data:items}=await db.from('grade_items').select('*').eq('course_id',c.id).order('sort_order');
+    const{count:scnt}=await db.from('course_students').select('*',{count:'exact',head:true}).eq('course_id',c.id);
+    const chips=(items||[]).map(it=>`<span class="chip">${it.name} ${it.weight}%</span>`).join('');
+    const badge=c.semesters?.status==='active'?'<span class="badge g">进行中</span>':'<span class="badge gray">已归档</span>';
+    html+=`<div class="course-card">
+      <div class="course-card-head">
+        <div><div class="course-name">${c.name}</div><div class="course-sub">${c.semesters?.name||'—'} · ${scnt||0} 名学生</div></div>
+        ${badge}
+      </div>
+      <div class="chips">${chips||'<span style="font-size:11px;color:#aaa;">尚未设置评分项</span>'}</div>
+      <div class="btns">
+        <button class="btn p sm" onclick="openCourse('${c.id}')">进入课程</button>
+        <button class="btn sm" onclick="showEditCourse('${c.id}','${c.name}')">编辑</button>
+        <button class="btn sm red" onclick="deleteCourse('${c.id}','${c.name}')">删除</button>
+      </div>
+    </div>`;
+  }
+  document.getElementById('content').innerHTML=html;
+}
+
+async function buildCourseNav(){
+  let html='';
+  for(const c of myCourses){
+    html+=`<div class="sb-course ${curCourse?.id===c.id?'on':''}" onclick="openCourse('${c.id}')">${c.name}</div>`;
+  }
+  document.getElementById('course-nav-list').innerHTML=html;
+}
+
+function showAddCourse(){
+  showModal(`
+    <div class="modal-title">新建课程</div>
+    <div class="fg"><label>课程名称</label><input id="cn-name" placeholder="如：Economics G11"></div>
+    <div class="fg"><label>选择学期</label><select id="cn-sem"><option value="">加载中...</option></select></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn p" onclick="addCourse()">创建</button>
+    </div>`);
+  db.from('semesters').select('*').order('created_at',{ascending:false}).then(({data})=>{
+    const sel=document.getElementById('cn-sem');
+    if(sel)sel.innerHTML=(data||[]).map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  });
+}
+
+async function addCourse(){
+  const name=document.getElementById('cn-name').value.trim();
+  const sem=document.getElementById('cn-sem').value;
+  if(!name){alert('请输入课程名称');return;}
+  if(!sem){alert('请选择学期');return;}
+  const{error}=await db.from('courses').insert({name,teacher_id:CU.id,semester_id:sem});
+  if(error){alert('创建失败：'+error.message);return;}
+  closeModal();showMyCourses();
+}
+
+function showEditCourse(id,name){
+  showModal(`
+    <div class="modal-title">编辑课程名称</div>
+    <div class="fg"><label>课程名称</label><input id="ec-name" value="${name}"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn p" onclick="editCourse('${id}')">保存</button>
+    </div>`);
+}
+
+async function editCourse(id){
+  const name=document.getElementById('ec-name').value.trim();
+  if(!name){alert('请输入名称');return;}
+  await db.from('courses').update({name}).eq('id',id);
+  closeModal();showMyCourses();
+}
+
+async function deleteCourse(id,name){
+  if(!confirm(`确认删除课程"${name}"？所有评分项和成绩记录将一并删除。`))return;
+  await db.from('courses').delete().eq('id',id);
+  showMyCourses();
+}
+
+// ── 进入课程 ─────────────────────────────────────────────────────
+async function openCourse(id){
+  const{data}=await db.from('courses').select('*,semesters(name,status)').eq('id',id).single();
+  curCourse=data;
+  document.querySelectorAll('.sb-item,.sb-course').forEach(el=>el.classList.remove('on'));
+  document.querySelectorAll('.sb-course').forEach(el=>{if(el.textContent===data.name)el.classList.add('on');});
+  curTab='summary';
+  renderCourseView();
+}
+
+async function renderCourseView(){
+  if(!curCourse)return;
+  setTitle(curCourse.name);
+  const archived=curCourse.semesters?.status!=='active';
+  setAction(archived?'<span class="badge gray" style="padding:5px 10px;">已归档·只读</span>':'');
+  const{data:items}=await db.from('grade_items').select('*').eq('course_id',curCourse.id).order('sort_order');
+  const{data:students}=await db.from('course_students').select('*,users(id,full_name)').eq('course_id',curCourse.id);
+  const stus=(students||[]).map(s=>s.users).filter(Boolean).sort((a,b)=>a.full_name.localeCompare(b.full_name,'zh'));
+  const tabs=[
+    {id:'summary',lbl:'成绩看板'},
+    {id:'items',lbl:'评分项设置'},
+    {id:'students',lbl:'学生名单'},
+    ...((items||[]).map(it=>({id:'gi_'+it.id,lbl:it.name,item:it}))),
+    ...(archived?[]:[{id:'adjust',lbl:'调分'}]),
+  ];
+  const tabHtml=tabs.map(t=>`<div class="tab ${curTab===t.id?'on':''}" onclick="switchTab('${t.id}')">${t.lbl}</div>`).join('');
+  const tabBar=`<div class="tabs">${tabHtml}</div>`;
+  if(curTab==='summary') renderSummary(tabBar,items||[],stus);
+  else if(curTab==='items') renderItems(tabBar,items||[],archived);
+  else if(curTab==='students') renderStudents(tabBar,stus,archived);
+  else if(curTab==='adjust') renderAdjust(tabBar,items||[],stus);
+  else{
+    const item=tabs.find(t=>t.id===curTab)?.item;
+    if(item) renderEntry(tabBar,item,stus,archived);
+  }
+}
+
+function switchTab(id){curTab=id;renderCourseView();}
+
+// ── 成绩看板 ─────────────────────────────────────────────────────
+async function renderSummary(tabBar,items,stus){
+  if(!stus.length){
+    document.getElementById('content').innerHTML=tabBar+'<div class="empty">请先在"学生名单"添加学生</div>';return;
+  }
+  if(!items.length){
+    document.getElementById('content').innerHTML=tabBar+'<div class="empty">请先在"评分项设置"添加评分项</div>';return;
+  }
+  const totalWeight=items.reduce((s,i)=>s+Number(i.weight),0);
+  const stuIds=stus.map(s=>s.id);
+  const{data:records}=await db.from('grade_records').select('*').in('student_id',stuIds).in('grade_item_id',items.map(i=>i.id));
+  const{data:adjs}=await db.from('grade_adjustments').select('*').eq('course_id',curCourse.id);
+
+  function calcScore(stuId,item){
+    const recs=(records||[]).filter(r=>r.student_id===stuId&&r.grade_item_id===item.id);
+    const adj=adjs?.find(a=>a.student_id===stuId&&a.grade_item_id===item.id&&a.adjustment_type==='score');
+    if(adj) return{score:adj.after_value,adjusted:true};
+    if(!recs.length) return{score:null,adjusted:false};
+    const scores=recs.map(r=>Number(r.score)).filter(s=>!isNaN(s));
+    if(!scores.length) return{score:null,adjusted:false};
+    return{score:scores.reduce((a,b)=>a+b,0)/scores.length,adjusted:false};
+  }
+
+  function calcOverall(stuId){
+    let total=0,covered=0;
+    for(const item of items){
+      const w=adjs?.find(a=>a.grade_item_id===item.id&&a.adjustment_type==='weight');
+      const weight=w?Number(w.after_value):Number(item.weight);
+      const{score}=calcScore(stuId,item);
+      if(score!==null){total+=score/Number(item.max_score)*weight;covered+=weight;}
+    }
+    if(covered===0)return null;
+    return(total/covered*100);
+  }
+
+  const thItems=items.map(it=>`<th style="text-align:center;">${it.name}<br><span style="font-weight:400;font-size:10px;color:#aaa;">${it.weight}%</span></th>`).join('');
+  let rows='';
+  for(const stu of stus){
+    const overall=calcOverall(stu.id);
+    const oBadge=overall===null?'<span class="so mid">—</span>':overall>=70?`<span class="so high">${overall.toFixed(1)}</span>`:overall>=50?`<span class="so mid">${overall.toFixed(1)}</span>`:`<span class="so low">${overall.toFixed(1)}</span>`;
+    let cells='';
+    for(const item of items){
+      const{score,adjusted}=calcScore(stu.id,item);
+      const disp=score===null?'<span style="color:#ccc;">—</span>':`<span style="${adjusted?'color:#92640a;font-weight:500;':''}">${Number(score).toFixed(1)}${adjusted?'<span class="adj-badge">✎</span>':''}</span>`;
+      cells+=`<td style="text-align:center;">${disp}</td>`;
+    }
+    rows+=`<tr><td>${stu.full_name}</td>${cells}<td style="text-align:center;">${oBadge}</td></tr>`;
+  }
+  const warnWeight=Math.abs(totalWeight-100)>0.01?`<div class="notice">⚠ 评分项权重合计为 ${totalWeight}%，应为 100%，请在"评分项设置"中修正。</div>`:'';
+  document.getElementById('content').innerHTML=`${tabBar}${warnWeight}
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">成绩汇总</div>
+      <div class="btns">
+        <button class="btn sm" onclick="exportCSV()">导出 CSV</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="tbl">
+        <thead><tr><th>学生</th>${thItems}<th style="text-align:center;">综合成绩</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="padding:10px 12px;font-size:11px;color:#aaa;">✎ = 已手动调分 &nbsp;|&nbsp; — = 尚未录入，综合分按已录入项计算</div>
+  </div>`;
+}
+
+async function exportCSV(){
+  const{data:items}=await db.from('grade_items').select('*').eq('course_id',curCourse.id).order('sort_order');
+  const{data:students}=await db.from('course_students').select('*,users(id,full_name)').eq('course_id',curCourse.id);
+  const stus=(students||[]).map(s=>s.users).filter(Boolean).sort((a,b)=>a.full_name.localeCompare(b.full_name,'zh'));
+  const{data:records}=await db.from('grade_records').select('*').in('student_id',stus.map(s=>s.id)).in('grade_item_id',(items||[]).map(i=>i.id));
+  const{data:adjs}=await db.from('grade_adjustments').select('*').eq('course_id',curCourse.id);
+  let csv='姓名,'+items.map(i=>i.name+'('+i.weight+'%)').join(',')+',综合成绩\n';
+  for(const stu of stus){
+    let total=0,covered=0;
+    const cols=items.map(item=>{
+      const recs=records.filter(r=>r.student_id===stu.id&&r.grade_item_id===item.id);
+      const adj=adjs?.find(a=>a.student_id===stu.id&&a.grade_item_id===item.id&&a.adjustment_type==='score');
+      let score=null;
+      if(adj){score=adj.after_value;}
+      else if(recs.length){const s=recs.map(r=>Number(r.score)).filter(s=>!isNaN(s));if(s.length)score=s.reduce((a,b)=>a+b,0)/s.length;}
+      const w=adjs?.find(a=>a.grade_item_id===item.id&&a.adjustment_type==='weight');
+      const weight=w?Number(w.after_value):Number(item.weight);
+      if(score!==null){total+=score/Number(item.max_score)*weight;covered+=weight;}
+      return score===null?'—':Number(score).toFixed(1);
+    });
+    const overall=covered===0?'—':(total/covered*100).toFixed(1);
+    csv+=stu.full_name+','+cols.join(',')+','+overall+'\n';
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=curCourse.name+'_成绩.csv';a.click();
+}
+
+// ── 评分项设置 ────────────────────────────────────────────────────
+async function renderItems(tabBar,items,archived){
+  const total=items.reduce((s,i)=>s+Number(i.weight),0);
+  const weightOk=Math.abs(total-100)<0.01;
+  const typeMap={daily:'按日记录',multiple:'按次记录',single:'单次录入'};
+  let rows=items.map((it,idx)=>`<tr>
+    <td>${idx+1}</td>
+    <td><b>${it.name}</b></td>
+    <td><span class="badge gray">${typeMap[it.type]||it.type}</span></td>
+    <td style="text-align:center;">${it.max_score}</td>
+    <td style="text-align:center;font-weight:500;color:#1a4a35;">${it.weight}%</td>
+    ${archived?'':`<td><div class="btns">
+      <button class="btn sm" onclick="showEditItem(${JSON.stringify(it).replace(/"/g,'&quot;')})">编辑</button>
+      <button class="btn sm red" onclick="deleteItem('${it.id}','${it.name}')">删除</button>
+    </div></td>`}
+  </tr>`).join('');
+  if(!rows) rows='<tr><td colspan="6" class="empty">还没有评分项</td></tr>';
+  const warn=!weightOk&&items.length?`<div class="notice">⚠ 权重合计 ${total}%，需要等于 100%</div>`:'';
+  const ok=weightOk&&items.length?`<div style="background:#e8f3ee;border:1px solid #a8d4bb;border-radius:8px;padding:8px 12px;font-size:12px;color:#1a4a35;margin-bottom:12px;">✓ 权重合计 100%，设置正确</div>`:'';
+  document.getElementById('content').innerHTML=`${tabBar}${warn}${ok}
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">评分项列表</div>
+      ${archived?'':`<button class="btn p sm" onclick="showAddItem()">+ 添加评分项</button>`}
+    </div>
+    <table class="tbl">
+      <thead><tr><th>#</th><th>名称</th><th>类型</th><th style="text-align:center;">满分</th><th style="text-align:center;">权重</th>${archived?'':`<th>操作</th>`}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+function showAddItem(it){
+  const isEdit=!!it;
+  showModal(`
+    <div class="modal-title">${isEdit?'编辑评分项':'添加评分项'}</div>
+    <div class="fg"><label>评分项名称</label><input id="gi-name" value="${it?.name||''}" placeholder="如：Participation, Quiz, Final"></div>
+    <div class="fg"><label>类型</label>
+      <select id="gi-type">
+        <option value="daily" ${it?.type==='daily'?'selected':''}>按日记录（每节课录入，如 Attendance）</option>
+        <option value="multiple" ${it?.type==='multiple'?'selected':''}>按次记录（有多次，如 Quiz 1/2/3）</option>
+        <option value="single" ${it?.type==='single'?'selected':''}>单次录入（只录一次，如 Final Exam）</option>
+      </select>
+    </div>
+    <div class="fg"><label>满分分制</label><input type="number" id="gi-max" value="${it?.max_score||100}" min="1"></div>
+    <div class="fg"><label>权重占比（%）</label><input type="number" id="gi-weight" value="${it?.weight||0}" min="0" max="100" step="0.5"><div class="hint">所有评分项权重之和须等于 100%</div></div>
+    <input type="hidden" id="gi-id" value="${it?.id||''}">
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn p" onclick="saveItem()">保存</button>
+    </div>`);
+}
+function showEditItem(it){showAddItem(it);}
+
+async function saveItem(){
+  const id=document.getElementById('gi-id').value;
+  const name=document.getElementById('gi-name').value.trim();
+  const type=document.getElementById('gi-type').value;
+  const max_score=parseFloat(document.getElementById('gi-max').value)||100;
+  const weight=parseFloat(document.getElementById('gi-weight').value)||0;
+  if(!name){alert('请输入名称');return;}
+  let error;
+  if(id){({error}=await db.from('grade_items').update({name,type,max_score,weight}).eq('id',id));}
+  else{({error}=await db.from('grade_items').insert({course_id:curCourse.id,name,type,max_score,weight,sort_order:Math.floor(Date.now()/1000)}));}
+  if(error){alert('保存失败：'+error.message);return;}
+  closeModal();renderCourseView();
+}
+
+async function deleteItem(id,name){
+  if(!confirm(`确认删除评分项"${name}"？该项所有成绩记录将一并删除。`))return;
+  await db.from('grade_items').delete().eq('id',id);
+  renderCourseView();
+}
+
+// ── 学生名单 ─────────────────────────────────────────────────────
+async function renderStudents(tabBar,stus,archived){
+  let rows=stus.map(s=>`<tr>
+    <td><b>${s.full_name}</b></td>
+    ${archived?'':`<td><button class="btn sm red" onclick="removeStudent('${s.id}','${s.full_name}')">移除</button></td>`}
+  </tr>`).join('');
+  if(!rows) rows='<tr><td colspan="2" class="empty">还没有学生，点击右上角添加</td></tr>';
+  document.getElementById('content').innerHTML=`${tabBar}
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">学生名单（${stus.length} 人）</div>
+      ${archived?'':`<button class="btn p sm" onclick="showAddStudents()">+ 添加学生</button>`}
+    </div>
+    <table class="tbl">
+      <thead><tr><th>姓名</th>${archived?'':`<th>操作</th>`}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+async function showAddStudents(){
+  const{data:allStus}=await db.from('users').select('id,full_name,username').eq('role','student').eq('active',true).order('full_name');
+  const{data:enrolled}=await db.from('course_students').select('student_id').eq('course_id',curCourse.id);
+  const enrolledIds=new Set((enrolled||[]).map(e=>e.student_id));
+  const available=(allStus||[]).filter(s=>!enrolledIds.has(s.id));
+  const opts=available.map(s=>`<option value="${s.id}">${s.full_name} (${s.username})</option>`).join('');
+  showModal(`
+    <div class="modal-title">添加学生到课程</div>
+    <div class="fg"><label>选择学生（可多选）</label>
+      <select id="stu-sel" multiple style="height:200px;">${opts||'<option disabled>暂无可添加的学生</option>'}</select>
+      <div class="hint">按住 Ctrl（Windows）或 Cmd（Mac）可多选</div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn p" onclick="addStudents()">添加</button>
+    </div>`);
+}
+
+async function addStudents(){
+  const sel=document.getElementById('stu-sel');
+  const ids=Array.from(sel.selectedOptions).map(o=>o.value);
+  if(!ids.length){alert('请选择学生');return;}
+  const rows=ids.map(id=>({course_id:curCourse.id,student_id:id}));
+  const{error}=await db.from('course_students').insert(rows);
+  if(error){alert('添加失败：'+error.message);return;}
+  closeModal();renderCourseView();
+}
+
+async function removeStudent(stuId,name){
+  if(!confirm(`确认从课程中移除"${name}"？`))return;
+  await db.from('course_students').delete().eq('course_id',curCourse.id).eq('student_id',stuId);
+  renderCourseView();
+}
+
+// ── 成绩录入 ─────────────────────────────────────────────────────
+async function renderEntry(tabBar,item,stus,archived){
+  if(!stus.length){document.getElementById('content').innerHTML=tabBar+'<div class="empty">请先添加学生</div>';return;}
+  if(item.type==='daily') await renderDailyEntry(tabBar,item,stus,archived);
+  else if(item.type==='multiple') await renderMultipleEntry(tabBar,item,stus,archived);
+  else await renderSingleEntry(tabBar,item,stus,archived);
+}
+
+async function renderDailyEntry(tabBar,item,stus,archived){
+  const{data:recs}=await db.from('grade_records').select('*').eq('grade_item_id',item.id).in('student_id',stus.map(s=>s.id));
+  const dates=[...new Set((recs||[]).map(r=>r.record_date))].sort();
+  const recentDates=dates.slice(-5);
+  const dateChips=recentDates.map(d=>`<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:#e8f3ee;color:#1a4a35;border:1px solid #c8e6d4;">${d} ✓</span>`).join(' ');
+  const pal=['p','a','l'];
+  const pLabels={p:'出席',a:'缺席',l:'迟到'};
+  let rows=stus.map(stu=>{
+    const rec=recs?.find(r=>r.student_id===stu.id&&r.record_date===curDate);
+    const curVal=rec?.score;
+    const btns=pal.map(v=>{
+      const active=String(curVal)===String(v==='p'?10:v==='l'?5:0);
+      const score=v==='p'?10:v==='l'?5:0;
+      return `<button class="att-btn ${active?v:''}" onclick="setAtt('${stu.id}','${item.id}',${score},this,'${v}')">${pLabels[v]}</button>`;
+    }).join('');
+    return `<tr><td style="font-size:12px;">${stu.full_name}</td><td><div style="display:flex;gap:5px;">${btns}</div></td></tr>`;
+  }).join('');
+  document.getElementById('content').innerHTML=`${tabBar}
+  <div class="card">
+    <div class="card-head"><div class="card-title">${item.name} · 按日录入（满分 ${item.max_score}）</div></div>
+    <div style="padding:12px 14px;border-bottom:1px solid #f0f4f1;">
+      <div class="date-nav">
+        <label style="font-size:12px;color:#666;">选择日期：</label>
+        <input type="date" value="${curDate}" onchange="curDate=this.value;renderCourseView()" max="${toDay()}">
+        <span style="font-size:11px;color:#999;">已录入：${dates.length} 天</span>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">${dateChips}</div>
+    </div>
+    ${archived?'':'<div style="padding:8px 14px;background:#f8faf9;font-size:11px;color:#888;">P=出席(10分) L=迟到(5分) A=缺席(0分) · 点击按钮自动保存</div>'}
+    <table class="tbl">
+      <thead><tr><th>学生</th><th>出勤状态</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+async function setAtt(stuId,itemId,score,btn,type){
+  const{error}=await db.from('grade_records').upsert({grade_item_id:itemId,student_id:stuId,record_date:curDate,occurrence_no:0,score,submitted_by:CU.id,submitted_at:new Date().toISOString()},{onConflict:'grade_item_id,student_id,record_date,occurrence_no'});
+  if(error){alert('保存失败：'+error.message);return;}
+  const row=btn.closest('tr');
+  row.querySelectorAll('.att-btn').forEach(b=>b.className='att-btn');
+  btn.className='att-btn '+type;
+}
+
+async function renderMultipleEntry(tabBar,item,stus,archived){
+  const{data:recs}=await db.from('grade_records').select('*').eq('grade_item_id',item.id).in('student_id',stus.map(s=>s.id));
+  const occNos=[...new Set((recs||[]).map(r=>r.occurrence_no))].sort((a,b)=>a-b);
+  if(!occNos.length)occNos.push(1);
+  const curOcc=occNos[occNos.length-1];
+  const occTabs=occNos.map(n=>`<span style="font-size:11px;padding:3px 10px;border-radius:5px;cursor:pointer;background:${n===curOcc?'#1a4a35':'#f0f0f0'};color:${n===curOcc?'#fff':'#666'};margin-right:4px;" onclick="renderMultipleOcc(${JSON.stringify(item).replace(/"/g,'&quot;')},${JSON.stringify(stus).replace(/"/g,'&quot;')},${n})">#${n}</span>`).join('');
+  await renderMultipleOcc(item,stus,curOcc,tabBar,recs,archived);
+}
+
+async function renderMultipleOcc(item,stus,occ,tabBar,recs,archived){
+  if(!recs){const{data}=await db.from('grade_records').select('*').eq('grade_item_id',item.id).in('student_id',stus.map(s=>s.id));recs=data;}
+  const{data:allRecs}=await db.from('grade_records').select('*').eq('grade_item_id',item.id).in('student_id',stus.map(s=>s.id));
+  const occNos=[...new Set((allRecs||[]).map(r=>r.occurrence_no))].sort((a,b)=>a-b);
+  if(!occNos.includes(occ)&&occ!==1)occNos.push(occ);
+  const occTabs=occNos.map(n=>`<span style="font-size:11px;padding:3px 10px;border-radius:5px;cursor:pointer;background:${n===occ?'#1a4a35':'#f0f0f0'};color:${n===occ?'#fff':'#666'};margin-right:4px;" onclick="renderMultipleOcc(${JSON.stringify(item).replace(/"/g,'&quot;')},${JSON.stringify(stus).replace(/"/g,'&quot;')},${n})">#${n}</span>`).join('');
+  let rows=stus.map(stu=>{
+    const rec=(allRecs||[]).find(r=>r.student_id===stu.id&&r.occurrence_no===occ);
+    return `<tr>
+      <td style="font-size:12px;">${stu.full_name}</td>
+      <td><input class="score-input" type="number" min="0" max="${item.max_score}" value="${rec?.score??''}" placeholder="—" data-stu="${stu.id}" data-occ="${occ}" onchange="saveMultiScore(this,'${item.id}','${occ}')"></td>
+      <td style="font-size:11px;color:#aaa;">/ ${item.max_score}</td>
+    </tr>`;
+  }).join('');
+  if(!tabBar){const{data:it}=await db.from('grade_items').select('*').eq('id',item.id).single();if(it)item=it;}
+  document.getElementById('content').innerHTML=`${tabBar||''}
+  <div class="card">
+    <div class="card-head"><div class="card-title">${item.name} · 按次录入（满分 ${item.max_score}）</div>
+      ${archived?'':`<button class="btn p sm" onclick="addOccurrence(${JSON.stringify(item).replace(/"/g,'&quot;')},${JSON.stringify(stus).replace(/"/g,'&quot;')},${Math.max(...occNos)+1})">+ 新增第 ${Math.max(...occNos)+1} 次</button>`}
+    </div>
+    <div style="padding:10px 14px;border-bottom:1px solid #f0f4f1;">${occTabs}</div>
+    <table class="tbl">
+      <thead><tr><th>学生</th><th>第 ${occ} 次得分</th><th>满分</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${archived?'':`<div style="padding:10px 14px;"><button class="btn p sm" onclick="saveAllMulti('${item.id}',${occ})">保存第 ${occ} 次成绩</button></div>`}
+  </div>`;
+}
+
+async function saveMultiScore(input,itemId,occ){
+  const stuId=input.dataset.stu;
+  const score=parseFloat(input.value);
+  if(isNaN(score))return;
+  const{error}=await db.from('grade_records').upsert({grade_item_id:itemId,student_id:stuId,record_date:toDay(),occurrence_no:parseInt(occ),score,submitted_by:CU.id,submitted_at:new Date().toISOString()},{onConflict:'grade_item_id,student_id,record_date,occurrence_no'});
+  if(error)input.classList.add('am');else input.classList.remove('am');
+}
+
+async function saveAllMulti(itemId,occ){
+  const inputs=document.querySelectorAll('.score-input');
+  let ok=true;
+  for(const inp of inputs){
+    const stuId=inp.dataset.stu;
+    const score=parseFloat(inp.value);
+    if(isNaN(score))continue;
+    const{error}=await db.from('grade_records').upsert({grade_item_id:itemId,student_id:stuId,record_date:toDay(),occurrence_no:parseInt(occ),score,submitted_by:CU.id,submitted_at:new Date().toISOString()},{onConflict:'grade_item_id,student_id,record_date,occurrence_no'});
+    if(error)ok=false;
+  }
+  alert(ok?'保存成功 ✓':'部分保存失败，请重试');
+}
+
+function addOccurrence(item,stus,nextOcc){renderMultipleOcc(item,stus,nextOcc);}
+
+async function renderSingleEntry(tabBar,item,stus,archived){
+  const{data:recs}=await db.from('grade_records').select('*').eq('grade_item_id',item.id).in('student_id',stus.map(s=>s.id));
+  let rows=stus.map(stu=>{
+    const rec=(recs||[]).find(r=>r.student_id===stu.id);
+    return `<tr>
+      <td style="font-size:12px;">${stu.full_name}</td>
+      <td>${archived?`<span style="font-weight:500;">${rec?.score??'—'}</span>`:`<input class="score-input" type="number" min="0" max="${item.max_score}" value="${rec?.score??''}" placeholder="—" data-stu="${stu.id}">`}</td>
+      <td style="font-size:11px;color:#aaa;">/ ${item.max_score}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('content').innerHTML=`${tabBar}
+  <div class="card">
+    <div class="card-head"><div class="card-title">${item.name} · 单次录入（满分 ${item.max_score}）</div></div>
+    <table class="tbl">
+      <thead><tr><th>学生</th><th>得分</th><th>满分</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${archived?'':`<div style="padding:10px 14px;"><button class="btn p sm" onclick="saveSingleAll('${item.id}')">保存所有成绩</button></div>`}
+  </div>`;
+}
+
+async function saveSingleAll(itemId){
+  const inputs=document.querySelectorAll('.score-input');
+  let ok=true;
+  for(const inp of inputs){
+    const stuId=inp.dataset.stu;
+    const score=parseFloat(inp.value);
+    if(isNaN(score))continue;
+    const{error}=await db.from('grade_records').upsert({grade_item_id:itemId,student_id:stuId,record_date:toDay(),occurrence_no:0,score,submitted_by:CU.id,submitted_at:new Date().toISOString()},{onConflict:'grade_item_id,student_id,record_date,occurrence_no'});
+    if(error)ok=false;
+  }
+  alert(ok?'保存成功 ✓':'部分保存失败，请重试');
+}
+
+// ── 调分 ─────────────────────────────────────────────────────────
+async function renderAdjust(tabBar,items,stus){
+  if(!stus.length||!items.length){
+    document.getElementById('content').innerHTML=tabBar+'<div class="empty">需要先有学生和评分项才能调分</div>';return;
+  }
+  const{data:adjs}=await db.from('grade_adjustments').select('*').eq('course_id',curCourse.id);
+  const stuOpts=stus.map(s=>`<option value="${s.id}">${s.full_name}</option>`).join('');
+  const itemOpts=items.map(i=>`<option value="${i.id}" data-max="${i.max_score}" data-weight="${i.weight}">${i.name}（权重 ${i.weight}%）</option>`).join('');
+  let adjRows=(adjs||[]).slice().reverse().map(a=>{
+    const stu=stus.find(s=>s.id===a.student_id);
+    const item=items.find(i=>i.id===a.grade_item_id);
+    const time=new Date(a.adjusted_at).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const type=a.adjustment_type==='weight'?'权重':'分数';
+    return `<tr class="am-row">
+      <td style="font-size:11px;color:#92640a;">${time}</td>
+      <td>${stu?.full_name||'—'}</td>
+      <td>${item?.name||'—'}</td>
+      <td><span class="badge am">${type}</span></td>
+      <td style="font-size:11px;">${a.before_value} → <b>${a.after_value}</b>${a.adjustment_type==='weight'?'%':''}</td>
+      <td style="font-size:11px;color:#999;">${a.note||'—'}</td>
+    </tr>`;
+  }).join('');
+  if(!adjRows)adjRows='<tr><td colspan="6" class="empty">暂无调分记录</td></tr>';
+
+  document.getElementById('content').innerHTML=`${tabBar}
+  <div class="notice">学期末调分模式 · 所有修改将自动记录，管理员可查看</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+    <div class="card">
+      <div class="card-head"><div class="card-title">方式一 · 修改学生单项分数</div></div>
+      <div style="padding:14px;">
+        <div class="fg"><label>选择学生</label><select id="adj-stu">${stuOpts}</select></div>
+        <div class="fg"><label>选择评分项</label><select id="adj-item">${itemOpts}</select></div>
+        <div class="fg"><label>修改后分数</label><input type="number" id="adj-score" placeholder="输入新分数"></div>
+        <div class="fg"><label>调整原因（建议填写）</label><input id="adj-note1" placeholder="如：期末表现良好"></div>
+        <button class="btn p" style="width:100%;" onclick="saveScoreAdj()">保存分数调整</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">方式二 · 修改评分项权重</div></div>
+      <div style="padding:14px;">
+        <div class="fg"><label>选择评分项</label><select id="adj-witem">${itemOpts}</select></div>
+        <div class="fg"><label>修改后权重（%）</label><input type="number" id="adj-weight" placeholder="输入新权重" step="0.5" min="0" max="100"></div>
+        <div class="fg"><label>调整原因（建议填写）</label><input id="adj-note2" placeholder="如：期末整体表现优于期中"></div>
+        <div class="hint" style="margin-bottom:10px;">⚠ 权重调整影响该课程所有学生的综合成绩</div>
+        <button class="btn am" style="width:100%;" onclick="saveWeightAdj()">保存权重调整</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="card-title">本课程调分记录</div></div>
+    <table class="tbl">
+      <thead><tr><th>时间</th><th>学生</th><th>评分项</th><th>类型</th><th>调整内容</th><th>原因</th></tr></thead>
+      <tbody>${adjRows}</tbody>
+    </table>
+  </div>`;
+}
+
+async function saveScoreAdj(){
+  const stuId=document.getElementById('adj-stu').value;
+  const itemSel=document.getElementById('adj-item');
+  const itemId=itemSel.value;
+  const max=parseFloat(itemSel.selectedOptions[0]?.dataset.max||100);
+  const after=parseFloat(document.getElementById('adj-score').value);
+  const note=document.getElementById('adj-note1').value.trim();
+  if(!stuId||!itemId){alert('请选择学生和评分项');return;}
+  if(isNaN(after)||after<0||after>max){alert(`分数须在 0 到 ${max} 之间`);return;}
+  const{data:recs}=await db.from('grade_records').select('score').eq('grade_item_id',itemId).eq('student_id',stuId);
+  const before=recs?.length?(recs.map(r=>Number(r.score)).reduce((a,b)=>a+b,0)/recs.length):null;
+  const{error}=await db.from('grade_adjustments').insert({course_id:curCourse.id,student_id:stuId,grade_item_id:itemId,adjustment_type:'score',before_value:before,after_value:after,note,adjusted_by:CU.id});
+  if(error){alert('保存失败：'+error.message);return;}
+  alert('调分已记录 ✓');renderCourseView();
+}
+
+async function saveWeightAdj(){
+  const itemSel=document.getElementById('adj-witem');
+  const itemId=itemSel.value;
+  const before=parseFloat(itemSel.selectedOptions[0]?.dataset.weight||0);
+  const after=parseFloat(document.getElementById('adj-weight').value);
+  const note=document.getElementById('adj-note2').value.trim();
+  if(!itemId){alert('请选择评分项');return;}
+  if(isNaN(after)||after<0||after>100){alert('权重须在 0 到 100 之间');return;}
+  const{error}=await db.from('grade_adjustments').insert({course_id:curCourse.id,student_id:null,grade_item_id:itemId,adjustment_type:'weight',before_value:before,after_value:after,note,adjusted_by:CU.id});
+  if(error){alert('保存失败：'+error.message);return;}
+  alert('权重调整已记录 ✓');renderCourseView();
+}
+
+// ── 调分日志 ─────────────────────────────────────────────────────
+async function showAdjLog(){
+  curCourse=null;
+  document.querySelectorAll('.sb-item,.sb-course').forEach(el=>el.classList.remove('on'));
+  event.currentTarget.classList.add('on');
+  setTitle('我的调分日志');setAction('');
+  document.getElementById('content').innerHTML='<div class="loading">加载中...</div>';
+  const{data:adjs}=await db.from('grade_adjustments')
+    .select('*,courses(name),users!grade_adjustments_student_id_fkey(full_name),grade_items(name)')
+    .eq('adjusted_by',CU.id).order('adjusted_at',{ascending:false});
+  let rows=(adjs||[]).map(a=>{
+    const time=new Date(a.adjusted_at).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return `<tr class="am-row">
+      <td style="font-size:11px;color:#92640a;">${time}</td>
+      <td>${a.courses?.name||'—'}</td>
+      <td>${a.users?.full_name||'全班'}</td>
+      <td>${a.grade_items?.name||'—'}</td>
+      <td><span class="badge am">${a.adjustment_type==='weight'?'权重':'分数'}</span></td>
+      <td style="font-size:11px;">${a.before_value??'—'} → <b>${a.after_value}</b>${a.adjustment_type==='weight'?'%':''}</td>
+      <td style="font-size:11px;color:#999;">${a.note||'—'}</td>
+    </tr>`;
+  }).join('');
+  if(!rows) rows='<tr><td colspan="7" class="empty">暂无调分记录</td></tr>';
+  document.getElementById('content').innerHTML=`
+  <div class="card">
+    <div class="card-head"><div class="card-title">我的调分日志</div><div style="font-size:11px;color:#999;">共 ${adjs?.length||0} 条</div></div>
+    <table class="tbl">
+      <thead><tr><th>时间</th><th>课程</th><th>学生</th><th>评分项</th><th>类型</th><th>调整内容</th><th>原因</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+// ── 修改密码 ─────────────────────────────────────────────────────
+function showChangePwd(){
+  curCourse=null;
+  document.querySelectorAll('.sb-item,.sb-course').forEach(el=>el.classList.remove('on'));
+  event.currentTarget.classList.add('on');
+  setTitle('修改密码');setAction('');
+  document.getElementById('content').innerHTML=`
+  <div class="card" style="max-width:400px;">
+    <div class="card-head"><div class="card-title">修改密码</div></div>
+    <div style="padding:16px;">
+      <div class="fg"><label>当前密码</label><input type="password" id="pwd-old" placeholder="输入当前密码"></div>
+      <div class="fg"><label>新密码</label><input type="password" id="pwd-new" placeholder="输入新密码"></div>
+      <div class="fg"><label>确认新密码</label><input type="password" id="pwd-confirm" placeholder="再次输入新密码"></div>
+      <button class="btn p" style="width:100%;" onclick="changePwd()">确认修改</button>
+    </div>
+  </div>`;
+}
+
+async function changePwd(){
+  const old=document.getElementById('pwd-old').value;
+  const nw=document.getElementById('pwd-new').value;
+  const cf=document.getElementById('pwd-confirm').value;
+  if(!old||!nw){alert('请填写所有字段');return;}
+  if(nw!==cf){alert('两次输入的新密码不一致');return;}
+  if(nw.length<4){alert('密码至少4位');return;}
+  const{data}=await db.from('users').select('id').eq('id',CU.id).eq('password_hash',old).single();
+  if(!data){alert('当前密码错误');return;}
+  const{error}=await db.from('users').update({password_hash:nw}).eq('id',CU.id);
+  if(error){alert('修改失败：'+error.message);return;}
+  alert('密码已修改，请重新登录');logout();
+}
+
+// 初始加载
+showMyCourses();
+</script>
+</body>
+</html>
